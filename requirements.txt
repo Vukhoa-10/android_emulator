@@ -1,0 +1,22 @@
+# Core dependencies
+PyYAML==6.0
+python-dotenv==1.0.0
+requests==2.31.0
+
+# System monitoring
+psutil==5.9.5
+GPUtil==1.4.0
+
+# GUI (Optional)
+PyQt6==6.6.1
+PyQt6-sip==13.6.0
+
+# Performance
+numpy==1.24.3
+Pillow==10.0.0
+
+# Logging
+loguru==0.7.0
+
+# Async
+aiohttp==3.8.5

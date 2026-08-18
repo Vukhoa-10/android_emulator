@@ -1,0 +1,81 @@
+# Android Emulator Configuration
+# Cấu hình giả lập Android
+
+emulator:
+  # CPU Configuration
+  cpu_cores: 4                    # Number of CPU cores (Số lõi CPU)
+  
+  # Memory Configuration
+  ram_mb: 4096                    # RAM in MB (RAM tính bằng MB)
+  
+  # Display Configuration
+  resolution: 1280x720            # Screen resolution (Độ phân giải)
+  dpi: 160                        # Dots per inch (Điểm trên inch)
+  
+  # Storage Configuration
+  storage_gb: 16                  # Internal storage (Bộ nhớ trong)
+  
+  # Network Configuration
+  port: 5555                      # ADB port (Cổng ADB)
+  
+  # Graphics Configuration
+  renderer: vulkan                # Graphics renderer: vulkan, opengl, software
+  enable_vsync: false             # Enable VSync (Bật VSync)
+  fps_limit: 60                   # FPS limit (Giới hạn FPS)
+  
+  # Paths Configuration
+  qemu_path: qemu-system-x86_64   # QEMU executable path
+  kernel_path: ./images/kernel-qemu2
+  ramdisk_path: ./images/ramdisk.img
+  system_image_path: ./images/system.img
+  userdata_image_path: ./images/userdata.img
+  sdcard_image_path: ./images/sdcard.img
+
+# Keymapping Configuration
+keymapping:
+  # Movement
+  move_forward: w
+  move_left: a
+  move_backward: s
+  move_right: d
+  
+  # Actions
+  jump: space
+  interact: e
+  attack: mouse_left
+  aim: mouse_right
+  sprint: shift
+  
+  # UI
+  menu: escape
+  toggle_fps: f2
+  toggle_mouse: f1
+
+# Performance Profiles
+profiles:
+  gaming:
+    fps_limit: 60
+    vsync: false
+    quality: low
+    cpu_cores: 4
+    ram_mb: 4096
+  
+  balanced:
+    fps_limit: 60
+    vsync: true
+    quality: medium
+    cpu_cores: 4
+    ram_mb: 4096
+  
+  quality:
+    fps_limit: 30
+    vsync: true
+    quality: high
+    cpu_cores: 6
+    ram_mb: 6144
+
+# Logging Configuration
+logging:
+  level: INFO                     # Log level: DEBUG, INFO, WARNING, ERROR
+  file: logs/emulator.log        # Log file path (Đường dẫn file log)
+  console: true                   # Print to console (In ra console)
