@@ -4,6 +4,7 @@ Android Gaming Emulator - Python Launcher
 Giả lập Android - Chương trình khởi chạy Python
 
 This script manages the QEMU emulator and provides control interface.
+Includes auto-download of Android 13 system images.
 """
 
 import os
@@ -11,6 +12,8 @@ import sys
 import subprocess
 import time
 import yaml
+import requests
+import zipfile
 from pathlib import Path
 from loguru import logger
 
@@ -41,6 +44,85 @@ class AndroidEmulator:
         except FileNotFoundError:
             logger.error(f"❌ Config file not found: {self.config_file}")
             return None
+    
+    def download_file(self, url, filepath, chunk_size=8192):
+        """Download file with progress bar"""
+        logger.info(f"📥 Downloading from {url}...")
+        
+        try:
+            response = requests.get(url, stream=True)
+            response.raise_for_status()
+            
+            total_size = int(response.headers.get('content-length', 0))
+            downloaded = 0
+            
+            with open(filepath, 'wb') as f:
+                for chunk in response.iter_content(chunk_size=chunk_size):
+                    if chunk:
+                        f.write(chunk)
+                        downloaded += len(chunk)
+                        if total_size:
+                            percent = (downloaded / total_size) * 100
+                            logger.info(f"⏳ Progress: {percent:.1f}% ({downloaded/1024/1024:.1f}MB / {total_size/1024/1024:.1f}MB)")
+            
+            logger.info(f"✅ Downloaded successfully to {filepath}")
+            return True
+        except Exception as e:
+            logger.error(f"❌ Download failed: {e}")
+            return False
+    
+    def download_android_images(self):
+        """Auto-download Android 13 system images"""
+        logger.info("🔍 Checking for Android system images...")
+        
+        if not self.images_dir.exists():
+            self.images_dir.mkdir(exist_ok=True)
+        
+        # Check required files
+        required_files = ['system.img', 'kernel-qemu2', 'ramdisk.img']
+        missing_files = [f for f in required_files if not (self.images_dir / f).exists()]
+        
+        if not missing_files:
+            logger.info("✅ All system images found!")
+            return True
+        
+        logger.info(f"⚠️  Missing files: {', '.join(missing_files)}")
+        logger.info("📥 Starting auto-download of Android 13 system images...")
+        
+        # Download URLs for Android 13 x86_64
+        download_url = "https://dl.google.com/android/repository/sys-img/android/x86_64-33_r10.zip"
+        zip_path = self.images_dir / "android-13.zip"
+        
+        # Download
+        if not self.download_file(download_url, str(zip_path)):
+            logger.warning("⚠️  Could not auto-download. Please download manually from:")
+            logger.warning("    https://dl.google.com/android/repository/sys-img/android/x86_64-33_r10.zip")
+            logger.warning("    Extract to 'images/' folder")
+            return False
+        
+        # Extract
+        logger.info("📦 Extracting system images...")
+        try:
+            with zipfile.ZipFile(zip_path, 'r') as zip_ref:
+                zip_ref.extractall(self.images_dir)
+            
+            # Move files from nested directory
+            nested_dir = self.images_dir / "x86_64" / "images"
+            if nested_dir.exists():
+                for file in nested_dir.glob("*"):
+                    if file.name in required_files:
+                        import shutil
+                        shutil.move(str(file), str(self.images_dir / file.name))
+                        logger.info(f"✅ Moved {file.name}")
+            
+            # Clean up zip
+            zip_path.unlink()
+            logger.info("✅ Extraction complete!")
+            return True
+        
+        except Exception as e:
+            logger.error(f"❌ Extraction failed: {e}")
+            return False
     
     def check_prerequisites(self):
         """Check if all prerequisites are installed"""
@@ -92,6 +174,11 @@ class AndroidEmulator:
             logger.error("❌ Prerequisites check failed!")
             return False
         
+        # Download system images if needed
+        if not self.download_android_images():
+            logger.error("❌ Android system images not available!")
+            return False
+        
         self.create_images()
         
         cfg = self.config['emulator']
@@ -101,11 +188,11 @@ class AndroidEmulator:
             "qemu-system-x86_64",
             "-m", str(cfg['ram_mb']),
             "-smp", f"cores={cfg['cpu_cores']}",
-            "-kernel", cfg['kernel_path'],
-            "-initrd", cfg['ramdisk_path'],
-            "-drive", f"file={cfg['system_image_path']},format=raw,index=0",
-            "-drive", f"file={cfg['userdata_image_path']},format=qcow2,index=1",
-            "-drive", f"file={cfg['sdcard_image_path']},format=qcow2,index=2",
+            "-kernel", f"images/{cfg['kernel_path']}",
+            "-initrd", f"images/{cfg['ramdisk_path']}",
+            "-drive", f"file=images/{cfg['system_image_path']},format=raw,index=0",
+            "-drive", f"file=images/{cfg['userdata_image_path']},format=qcow2,index=1",
+            "-drive", f"file=images/{cfg['sdcard_image_path']},format=qcow2,index=2",
             "-netdev", f"user,id=mynet,hostfwd=tcp::{cfg['port']}-:5555",
             "-device", "virtio-net-pci,netdev=mynet",
             "-device", "virtio-gpu-gl",
